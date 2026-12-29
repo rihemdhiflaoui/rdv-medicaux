@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendez-vous médicaux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="#" class="brand" data-go="doctors">Cabinet<span>en ligne</span></a>
+  <nav id="nav"></nav>
+</header>
+
+<main>
+  <!-- US01 : Créer un compte (GDRVM-27) -->
+  <section id="view-register" class="view narrow" hidden>
+    <h1>Créer votre compte</h1>
+    <p class="lead">Un compte vous permet de réserver et de suivre vos rendez-vous.</p>
+    <form id="form-register" novalidate>
+      <div class="row">
+        <label>Prénom<input name="prenom" autocomplete="given-name" required></label>
+        <label>Nom<input name="nom" autocomplete="family-name" required></label>
+      </div>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mot de passe<input name="mdp" type="password" autocomplete="new-password" required>
+        <small>8 caractères minimum.</small></label>
+      <label>Confirmer le mot de passe<input name="mdp2" type="password" autocomplete="new-password" required></label>
+      <p class="error" id="err-register" role="alert"></p>
+      <button class="btn" type="submit">Créer mon compte</button>
+    </form>
+    <p class="alt">Vous avez déjà un compte ? <a href="#" data-go="login">Se connecter</a></p>
+  </section>
+
+  <!-- US02 : Se connecter (GDRVM-28) -->
+  <section id="view-login" class="view narrow" hidden>
+    <h1>Connexion</h1>
+    <p class="lead">Accédez à votre espace patient.</p>
+    <form id="form-login" novalidate>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mot de passe<input name="mdp" type="password" autocomplete="current-password" required></label>
+      <p class="error" id="err-login" role="alert"></p>
+      <button class="btn" type="submit">Se connecter</button>
+    </form>
+    <p class="alt">Pas encore de compte ? <a href="#" data-go="register">Créer un compte</a></p>
+  </section>
+
+  <!-- US05 : Liste des médecins (GDRVM-31) -->
+  <section id="view-doctors" class="view" hidden>
+    <h1>Choisissez un médecin</h1>
+    <p class="lead" id="welcome"></p>
+    <div id="doctor-list" class="grid"></div>
+  </section>
+
+  <!-- US07 + US08 : Disponibilités et réservation (GDRVM-35, GDRVM-36) -->
+  <section id="view-slots" class="view" hidden>
+    <button class="link" id="slots-back" data-go="doctors">&larr; Retour aux médecins</button>
+    <h1 id="slots-title"></h1>
+    <p class="lead" id="slots-sub"></p>
+    <div class="banner" id="edit-banner" hidden></div>
+    <div class="weeknav">
+      <button class="btn ghost" id="prev-week">Semaine précédente</button>
+      <strong id="week-label"></strong>
+      <button class="btn ghost" id="next-week">Semaine suivante</button>
+    </div>
+    <div id="slot-days" class="days"></div>
+  </section>
+
+  <!-- US11 : Historique des rendez-vous (GDRVM-39) -->
+  <section id="view-rdv" class="view" hidden>
+    <h1>Mes rendez-vous</h1>
+    <p class="lead" id="rdv-sub"></p>
+    <h2>À venir</h2>
+    <div id="rdv-upcoming" class="rdv-list"></div>
+    <h2 class="gap">Passés et annulés</h2>
+    <div id="rdv-past" class="rdv-list"></div>
+  </section>
+
+  <section id="view-done" class="view narrow" hidden>
+    <h1>Rendez-vous confirmé</h1>
+    <div class="ticket" id="ticket"></div>
+    <div class="actions left"><button class="btn" data-go="rdv">Voir mes rendez-vous</button>
+    <button class="btn ghost" data-go="doctors">Prendre un autre rendez-vous</button></div>
+  </section>
+</main>
+
+<dialog id="confirm-dialog">
+  <h2>Confirmer la réservation</h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button class="btn ghost" id="confirm-cancel">Annuler</button>
+    <button class="btn" id="confirm-ok">Confirmer</button>
+  </div>
+</dialog>
+<dialog id="cancel-dialog">
+  <h2>Annuler ce rendez-vous ?</h2>
+  <p id="cancel-text"></p>
+  <div class="actions">
+    <button class="btn ghost" id="cancel-no">Garder le rendez-vous</button>
+    <button class="btn danger" id="cancel-yes">Annuler le rendez-vous</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
