@@ -5,18 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rendez-vous médicaux</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <a href="#" class="brand" data-go="doctors">Cabinet<span>en ligne</span></a>
+  <a href="#" class="brand" data-go="doctors"><i aria-hidden="true">+</i>MédiRendez</a>
   <nav id="nav"></nav>
 </header>
 
 <main>
   <!-- US01 : Créer un compte (GDRVM-27) -->
-  <section id="view-register" class="view narrow" hidden>
+  <section id="view-register" class="view auth" hidden>
+    <aside class="hero">
+      <h2>Votre santé, sans file d'attente.</h2>
+      <p>Créez votre compte et réservez à toute heure.</p>
+      <ul><li>Choisissez votre médecin</li><li>Voyez les créneaux libres</li><li>Modifiez ou annulez en un clic</li></ul>
+    </aside>
+    <div class="panel">
     <h1>Créer votre compte</h1>
     <p class="lead">Un compte vous permet de réserver et de suivre vos rendez-vous.</p>
     <form id="form-register" novalidate>
@@ -32,10 +38,17 @@
       <button class="btn" type="submit">Créer mon compte</button>
     </form>
     <p class="alt">Vous avez déjà un compte ? <a href="#" data-go="login">Se connecter</a></p>
+    </div>
   </section>
 
   <!-- US02 : Se connecter (GDRVM-28) -->
-  <section id="view-login" class="view narrow" hidden>
+  <section id="view-login" class="view auth" hidden>
+    <aside class="hero">
+      <h2>Heureux de vous revoir.</h2>
+      <p>Retrouvez vos rendez-vous et prenez-en de nouveaux.</p>
+      <ul><li>Choisissez votre médecin</li><li>Voyez les créneaux libres</li><li>Modifiez ou annulez en un clic</li></ul>
+    </aside>
+    <div class="panel">
     <h1>Connexion</h1>
     <p class="lead">Accédez à votre espace patient.</p>
     <form id="form-login" novalidate>
@@ -45,6 +58,7 @@
       <button class="btn" type="submit">Se connecter</button>
     </form>
     <p class="alt">Pas encore de compte ? <a href="#" data-go="register">Créer un compte</a></p>
+    </div>
   </section>
 
   <!-- US05 : Liste des médecins (GDRVM-31) -->
