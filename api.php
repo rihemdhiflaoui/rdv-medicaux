@@ -70,19 +70,14 @@ function ouvrirCreneau(int $medecin, string $date, string $heure): int {
     requete('INSERT INTO creneaux (medecin_id, date_creneau, heure) VALUES (?,?,?)', [$medecin, $date, $heure]);
     return (int)db()->lastInsertId();
 }
-/* US40 : confirmation par email. Toujours enregistrée ; envoyée si XAMPP a un serveur d'email configuré. */
-function confirmerParEmail(int $rdv): array {
-    $r = requete("SELECT u.email, u.prenom, m.nom AS medecin, c.date_creneau, DATE_FORMAT(c.heure, '%H:%i') AS heure, m.cabinet
-                  FROM rendez_vous r JOIN utilisateurs u ON u.id = r.utilisateur_id
-                  JOIN creneaux c ON c.id = r.creneau_id JOIN medecins m ON m.id = c.medecin_id
+/* US40 : notification dans l'application (rien pour un patient sans compte) */
+function notifier(int $rdv, string $titre): void {
+    $r = requete("SELECT r.utilisateur_id, m.nom AS medecin, c.date_creneau, DATE_FORMAT(c.heure, '%H:%i') AS heure, m.cabinet
+                  FROM rendez_vous r JOIN creneaux c ON c.id = r.creneau_id JOIN medecins m ON m.id = c.medecin_id
                   WHERE r.id = ?", [$rdv])->fetch();
-    $sujet = 'Confirmation de votre rendez-vous';
-    $message = "Bonjour {$r['prenom']},\n\nVotre rendez-vous est confirmé.\nMédecin : {$r['medecin']}\n"
-             . 'Date : ' . date('d/m/Y', strtotime($r['date_creneau'])) . "\nHeure : {$r['heure']}\nCabinet : {$r['cabinet']}\n\nMédiRendez";
-    $envoye = (int)@mail($r['email'], '=?UTF-8?B?' . base64_encode($sujet) . '?=', $message, "Content-Type: text/plain; charset=UTF-8");
-    requete('INSERT INTO emails (rendez_vous_id, destinataire, sujet, message, envoye) VALUES (?,?,?,?,?)',
-            [$rdv, $r['email'], $sujet, $message, $envoye]);
-    return ['destinataire' => $r['email'], 'sujet' => $sujet, 'message' => $message, 'envoye' => (bool)$envoye];
+    if (!$r || !$r['utilisateur_id']) return;
+    $message = "{$r['medecin']}, le " . date('d/m/Y', strtotime($r['date_creneau'])) . " à {$r['heure']}, {$r['cabinet']}.";
+    requete('INSERT INTO notifications (utilisateur_id, titre, message) VALUES (?,?,?)', [$r['utilisateur_id'], $titre, $message]);
 }
 
 try {
@@ -91,7 +86,7 @@ try {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) erreur('Requête refusée.', 415);
         $in = json_decode(file_get_contents('php://input'), true) ?: [];
-    } elseif (!in_array($action, ['moi', 'medecins', 'creneaux', 'mesRdv', 'planning', 'mesPatients'], true)) {
+    } elseif (!in_array($action, ['moi', 'medecins', 'creneaux', 'mesRdv', 'planning', 'notifications'], true)) {
         erreur('Méthode non autorisée.', 405);
     }
     $champ = fn(string $k): string => is_scalar($in[$k] ?? null) ? trim((string)$in[$k]) : '';
@@ -159,9 +154,9 @@ try {
             occuper($creneau);
             requete('INSERT INTO rendez_vous (utilisateur_id, creneau_id) VALUES (?,?)', [$uid, $creneau]);
             $rdv = (int)db()->lastInsertId();
+            notifier($rdv, 'Rendez-vous confirmé');
             db()->commit();
-            try { $email = confirmerParEmail($rdv); } catch (PDOException $e) { error_log($e->getMessage()); $email = null; }
-            reponse(['ok' => true, 'email' => $email]);
+            reponse(['ok' => true]);
 
         case 'modifier':
             $uid = connecte();
@@ -171,6 +166,7 @@ try {
             occuper($creneau);
             requete('UPDATE creneaux SET reserve = 0 WHERE id = ?', [$r['creneau_id']]);
             requete('UPDATE rendez_vous SET creneau_id = ? WHERE id = ?', [$creneau, $r['id']]);
+            notifier($r['id'], 'Rendez-vous modifié');
             db()->commit();
             reponse(['ok' => true]);
 
@@ -180,12 +176,22 @@ try {
             $r = monRdv((int)($in['id'] ?? 0), $uid);
             requete('UPDATE creneaux SET reserve = 0 WHERE id = ?', [$r['creneau_id']]);
             requete("UPDATE rendez_vous SET statut = 'Annulé' WHERE id = ?", [$r['id']]);
+            notifier($r['id'], 'Rendez-vous annulé');
             db()->commit();
+            reponse(['ok' => true]);
+
+        case 'notifications':
+            $uid = connecte();
+            reponse(['notifications' => requete("SELECT id, titre, message, lu, DATE_FORMAT(cree_le, '%d/%m/%Y') AS date
+                                                 FROM notifications WHERE utilisateur_id = ? ORDER BY id DESC LIMIT 50", [$uid])->fetchAll()]);
+
+        case 'notificationsLues':
+            requete('UPDATE notifications SET lu = 1 WHERE utilisateur_id = ? AND id <= ?', [connecte(), (int)($in['jusqua'] ?? 0)]);
             reponse(['ok' => true]);
 
         case 'mesRdv':
             $uid = connecte();
-            reponse(['rdv' => requete("SELECT r.id, r.statut, r.type_rdv AS type, c.date_creneau AS date, DATE_FORMAT(c.heure, '%H:%i') AS heure,
+            reponse(['rdv' => requete("SELECT r.id, r.statut, c.date_creneau AS date, DATE_FORMAT(c.heure, '%H:%i') AS heure,
                                               m.id AS medecin_id, m.nom AS medecin, m.specialite AS spec, m.cabinet
                                        FROM rendez_vous r
                                        JOIN creneaux c ON c.id = r.creneau_id
@@ -204,51 +210,14 @@ try {
         case 'planning':
             $mid = medecinConnecte();
             $jours = genererSemaine($mid, max(0, min(3, (int)($_GET['semaine'] ?? 0))));
-            $lignes = requete("SELECT c.id, c.date_creneau, DATE_FORMAT(c.heure, '%H:%i') AS heure, c.reserve,
-                               COALESCE(CONCAT(u.prenom, ' ', u.nom), r.patient_nom) AS patient, r.type_rdv AS type
-                               FROM creneaux c
-                               LEFT JOIN rendez_vous r ON r.creneau_id = c.id AND r.statut = 'Confirmé'
-                               LEFT JOIN utilisateurs u ON u.id = r.utilisateur_id
-                               WHERE c.medecin_id = ? AND c.actif = 1 AND c.date_creneau BETWEEN ? AND ?
-                               AND TIMESTAMP(c.date_creneau, c.heure) > ? ORDER BY c.date_creneau, c.heure",
+            $lignes = requete("SELECT id, date_creneau, DATE_FORMAT(heure, '%H:%i') AS heure, reserve FROM creneaux
+                               WHERE medecin_id = ? AND actif = 1 AND date_creneau BETWEEN ? AND ?
+                               AND TIMESTAMP(date_creneau, heure) > ? ORDER BY date_creneau, heure",
                               [$mid, array_key_first($jours), array_key_last($jours), date('Y-m-d H:i:s')]);
-            foreach ($lignes as $c) $jours[$c['date_creneau']][] = ['id' => (int)$c['id'], 'heure' => $c['heure'], 'reserve' => (bool)$c['reserve'], 'patient' => $c['patient'], 'type' => $c['type']];
+            foreach ($lignes as $c) $jours[$c['date_creneau']][] = ['id' => (int)$c['id'], 'heure' => $c['heure'], 'reserve' => (bool)$c['reserve']];
             reponse(['jours' => $jours]);
 
-        /* Patients déjà suivis par ce médecin (et uniquement les siens) */
-        case 'mesPatients':
-            $mid = medecinConnecte();
-            reponse(['patients' => requete("SELECT DISTINCT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom, u.email
-                                            FROM rendez_vous r JOIN creneaux c ON c.id = r.creneau_id
-                                            JOIN utilisateurs u ON u.id = r.utilisateur_id
-                                            WHERE c.medecin_id = ? ORDER BY nom", [$mid])->fetchAll()]);
-
-        case 'fixerRdv':
-            $mid = medecinConnecte();
-            $creneau = (int)($in['creneau'] ?? 0);
-            $patient = (int)($in['patient'] ?? 0) ?: null;
-            $type = ($in['type'] ?? '') === 'Consultation' ? 'Consultation' : 'Contrôle';
-            $nom = null;
-            if ($patient) {
-                if (!requete('SELECT 1 FROM rendez_vous r JOIN creneaux c ON c.id = r.creneau_id
-                              WHERE r.utilisateur_id = ? AND c.medecin_id = ?', [$patient, $mid])->fetch())
-                    erreur('Patient introuvable.', 404);
-            } else {
-                $prenom = $champ('prenom'); $famille = $champ('nom');
-                if ($prenom === '' || $famille === '') erreur('Saisissez le prénom et le nom du patient.');
-                if (mb_strlen("$prenom $famille") > 160) erreur('Nom trop long.');
-                $nom = "$prenom $famille";
-            }
-            db()->beginTransaction();
-            if (!requete('SELECT 1 FROM creneaux WHERE id = ? AND medecin_id = ?', [$creneau, $mid])->fetch()) erreur('Créneau introuvable.', 404);
-            occuper($creneau);
-            requete('INSERT INTO rendez_vous (utilisateur_id, patient_nom, type_rdv, creneau_id) VALUES (?,?,?,?)', [$patient, $nom, $type, $creneau]);
-            $rdv = (int)db()->lastInsertId();
-            db()->commit();
-            if ($patient) { try { confirmerParEmail($rdv); } catch (PDOException $e) { error_log($e->getMessage()); } }
-            reponse(['ok' => true]);
-
-        case 'ajouterCreneau':
+                case 'ajouterCreneau':
             ouvrirCreneau(medecinConnecte(), $champ('date'), $champ('heure'));
             reponse(['ok' => true]);
 
@@ -260,6 +229,7 @@ try {
                          [(int)($in['id'] ?? 0), $mid])->fetch();
             if (!$c) erreur('Créneau introuvable.', 404);
             if ($c['reserve'] && empty($in['forcer'])) erreur('Ce créneau est réservé par un patient.', 409);
+            $concerne = requete("SELECT id FROM rendez_vous WHERE creneau_id = ? AND statut = 'Confirmé'", [$c['id']])->fetchColumn();
             if ($action === 'modifierCreneau') {
                 $nouveau = ouvrirCreneau($mid, $champ('date'), $champ('heure'));
                 if ($c['reserve']) {       // le rendez-vous du patient suit le créneau déplacé
@@ -270,6 +240,8 @@ try {
                 requete("UPDATE rendez_vous SET statut = 'Annulé' WHERE creneau_id = ? AND statut = 'Confirmé'", [$c['id']]);
             }
             requete('UPDATE creneaux SET actif = 0, reserve = 0 WHERE id = ?', [$c['id']]);
+            if ($concerne) notifier((int)$concerne, $action === 'modifierCreneau'
+                ? 'Votre médecin a déplacé votre rendez-vous' : 'Votre médecin a annulé votre rendez-vous');
             db()->commit();
             reponse(['ok' => true]);
 

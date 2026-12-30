@@ -92,10 +92,15 @@
     <div id="rdv-past" class="rdv-list"></div>
   </section>
 
+  <section id="view-notifs" class="view narrow" hidden>
+    <h1>Notifications</h1>
+    <div id="notif-list" class="rdv-list"></div>
+  </section>
+
   <section id="view-done" class="view narrow" hidden>
     <h1>Rendez-vous confirmé</h1>
     <div class="ticket" id="ticket"></div>
-    <div class="email" id="email-preview" hidden><strong id="email-status"></strong><pre id="email-body"></pre></div>
+    <p class="lead">Une confirmation a été ajoutée dans vos <a href="#" data-go="notifs">notifications</a>.</p>
     <div class="actions left"><button class="btn" data-go="rdv">Voir mes rendez-vous</button>
     <button class="btn ghost" data-go="doctors">Prendre un autre rendez-vous</button></div>
   </section>
@@ -130,20 +135,8 @@
 </main>
 
 <dialog id="slot-dialog">
-  <h2>Créneau</h2>
+  <h2>Modifier le créneau</h2>
   <p id="slot-state" style="font-weight:700"></p>
-  <form id="form-rdv">
-    <h3>Fixer un rendez-vous</h3>
-    <label>Patient<select name="patient" id="patient-select"></select></label>
-    <div class="row" id="new-patient">
-      <label>Prénom<input name="prenom"></label>
-      <label>Nom<input name="nom"></label>
-    </div>
-    <label>Type<select name="type"><option>Contrôle</option><option>Consultation</option></select></label>
-    <p class="error" id="err-rdv" role="alert"></p>
-    <button class="btn" type="submit">Fixer le rendez-vous</button>
-  </form>
-  <h3>Modifier ou supprimer le créneau</h3>
   <form id="form-slot">
     <label>Date<input name="date" type="date" required></label>
     <label>Heure<input name="heure" type="time" required></label>

@@ -52,15 +52,15 @@ ALTER TABLE medecins ADD COLUMN IF NOT EXISTS email VARCHAR(190) NULL UNIQUE;
 ALTER TABLE medecins ADD COLUMN IF NOT EXISTS mot_de_passe VARCHAR(255) NULL;
 ALTER TABLE creneaux ADD COLUMN IF NOT EXISTS actif TINYINT(1) NOT NULL DEFAULT 1;
 
-CREATE TABLE IF NOT EXISTS emails (
+DROP TABLE IF EXISTS emails;
+CREATE TABLE IF NOT EXISTS notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  rendez_vous_id INT NOT NULL,
-  destinataire VARCHAR(190) NOT NULL,
-  sujet VARCHAR(190) NOT NULL,
+  utilisateur_id INT NOT NULL,
+  titre VARCHAR(190) NOT NULL,
   message TEXT NOT NULL,
-  envoye TINYINT(1) NOT NULL DEFAULT 0,
+  lu TINYINT(1) NOT NULL DEFAULT 0,
   cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (rendez_vous_id) REFERENCES rendez_vous(id)
+  FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs(id)
 ) ENGINE=InnoDB;
 
 -- Comptes médecins de démonstration (mot de passe : medecin123)
@@ -72,8 +72,3 @@ UPDATE medecins SET email = CASE id
   WHEN 5 THEN 'rim.jaziri@cabinet.tn'
   WHEN 6 THEN 'hatem.sassi@cabinet.tn'
   ELSE email END, mot_de_passe = '$2y$10$/YUMnw1up.hWSFXv/sBipOK3qSwy.AgeCYJBZ4rNUK./WqH80l0Ry';
-
--- Rendez-vous fixés par le médecin (patient avec ou sans compte)
-ALTER TABLE rendez_vous MODIFY utilisateur_id INT NULL;
-ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS patient_nom VARCHAR(170) NULL;
-ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS type_rdv ENUM('Consultation','Contrôle') NOT NULL DEFAULT 'Consultation';

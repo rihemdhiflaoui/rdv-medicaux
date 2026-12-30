@@ -108,7 +108,9 @@ main+main{padding-top:0}
 .addbar label{flex:1 1 160px}
 .slot.booked{background:#FFE7C7;color:#8A4B00}
 .slot.booked:hover{background:#F08A2C;color:#fff}
-.email{text-align:left;background:var(--soft);border-radius:var(--r);padding:1.1rem 1.3rem;margin-bottom:1.5rem}
-.email pre{font:inherit;font-size:.92rem;white-space:pre-wrap;margin:.6rem 0 0}
 select{font:inherit;width:100%;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:#F8F9FE;color:var(--ink)}
 dialog h3{margin:1.2rem 0 .6rem;font-size:1rem}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--warn);color:#fff;font-size:.75rem;text-align:center}
+.notif{display:grid;gap:.2rem;background:var(--card);border-radius:var(--r);padding:1rem 1.2rem;box-shadow:var(--shadow);border-left:6px solid #C3CADB}
+.notif.new{border-left-color:var(--main);background:var(--soft)}
+.notif small{color:var(--muted)}
