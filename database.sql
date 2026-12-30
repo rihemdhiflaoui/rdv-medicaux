@@ -46,3 +46,34 @@ INSERT IGNORE INTO medecins (id, nom, specialite, cabinet) VALUES
 (4, 'Dr Walid Mejri',    'Pédiatrie',         'Nabeul centre'),
 (5, 'Dr Rim Jaziri',     'Ophtalmologie',     'Hammamet nord'),
 (6, 'Dr Hatem Sassi',    'Gynécologie',       'Nabeul, rue de la Liberté');
+
+-- ===== Sprint 2 (peut être réimporté sans perdre les données) =====
+ALTER TABLE medecins ADD COLUMN IF NOT EXISTS email VARCHAR(190) NULL UNIQUE;
+ALTER TABLE medecins ADD COLUMN IF NOT EXISTS mot_de_passe VARCHAR(255) NULL;
+ALTER TABLE creneaux ADD COLUMN IF NOT EXISTS actif TINYINT(1) NOT NULL DEFAULT 1;
+
+CREATE TABLE IF NOT EXISTS emails (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  rendez_vous_id INT NOT NULL,
+  destinataire VARCHAR(190) NOT NULL,
+  sujet VARCHAR(190) NOT NULL,
+  message TEXT NOT NULL,
+  envoye TINYINT(1) NOT NULL DEFAULT 0,
+  cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (rendez_vous_id) REFERENCES rendez_vous(id)
+) ENGINE=InnoDB;
+
+-- Comptes médecins de démonstration (mot de passe : medecin123)
+UPDATE medecins SET email = CASE id
+  WHEN 1 THEN 'sarra.benali@cabinet.tn'
+  WHEN 2 THEN 'karim.trabelsi@cabinet.tn'
+  WHEN 3 THEN 'amel.gharbi@cabinet.tn'
+  WHEN 4 THEN 'walid.mejri@cabinet.tn'
+  WHEN 5 THEN 'rim.jaziri@cabinet.tn'
+  WHEN 6 THEN 'hatem.sassi@cabinet.tn'
+  ELSE email END, mot_de_passe = '$2y$10$/YUMnw1up.hWSFXv/sBipOK3qSwy.AgeCYJBZ4rNUK./WqH80l0Ry';
+
+-- Rendez-vous fixés par le médecin (patient avec ou sans compte)
+ALTER TABLE rendez_vous MODIFY utilisateur_id INT NULL;
+ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS patient_nom VARCHAR(170) NULL;
+ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS type_rdv ENUM('Consultation','Contrôle') NOT NULL DEFAULT 'Consultation';

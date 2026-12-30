@@ -1,6 +1,6 @@
 /* ====== Données : enregistrées dans MySQL, via api.php ====== */
 const $ = s => document.querySelector(s);
-const state = { user: null, doctors: [], rdv: [], doctor: null, week: 0, pending: null, editing: null, cancelId: null };
+const state = { user: null, medecin: null, planWeek: 0, slot: null, doctors: [], rdv: [], doctor: null, week: 0, pending: null, editing: null, cancelId: null };
 
 async function api(action, body, params = {}) {
   let res, data;
@@ -11,7 +11,7 @@ async function api(action, body, params = {}) {
   } catch {
     throw new Error("Serveur injoignable. Ouvrez le site avec http://localhost (Apache démarré).");
   }
-  if (res.status === 401 && state.user) { state.user = null; show("login"); }
+  if (res.status === 401 && (state.user || state.medecin)) { state.user = state.medecin = null; show("login"); }
   if (!res.ok) throw new Error(data.erreur);
   return data;
 }
@@ -29,8 +29,11 @@ function toast(msg) {
 
 /* ====== Navigation ====== */
 function show(name) {
+  /* Accueil selon la session : médecin, patient ou visiteur */
+  if (name === "home") name = state.medecin ? "planning" : state.user ? "doctors" : "login";
   const protectedViews = ["doctors", "slots", "done", "rdv"];
   if (protectedViews.includes(name) && !user()) { name = "login"; }
+  if (name === "planning" && !state.medecin) name = "doclogin";
   if (name !== "slots") state.editing = null;
   document.querySelectorAll(".view").forEach(v => v.hidden = true);
   $("#view-" + name).hidden = false;
@@ -38,6 +41,7 @@ function show(name) {
   if (name === "doctors") renderDoctors().catch(failed);
   if (name === "slots") renderSlots().catch(failed);
   if (name === "rdv") renderRdv().catch(failed);
+  if (name === "planning") renderPlanning().catch(failed);
   window.scrollTo(0, 0);
 }
 
@@ -55,14 +59,24 @@ function renderNav() {
     const home = document.createElement("a");
     home.href = "#"; home.dataset.go = "doctors"; home.textContent = "Médecins";
     nav.append(home, mine, who, out);
+  } else if (state.medecin) {
+    const who = document.createElement("span");
+    who.className = "who"; who.textContent = state.medecin.nom;
+    const out = document.createElement("button");
+    out.className = "btn ghost"; out.textContent = "Se déconnecter";
+    out.onclick = () => api("deconnexion", {}).then(() => { state.medecin = null; toast("Vous êtes déconnecté."); show("login"); }).catch(failed);
+    nav.append(who, out);
   } else {
-    nav.innerHTML = '<a href="#" data-go="login">Se connecter</a><a href="#" data-go="register">Créer un compte</a>';
+    nav.innerHTML = '<a href="#" data-go="login">Se connecter</a><a href="#" data-go="register">Créer un compte</a><a href="#" data-go="doclogin">Espace médecin</a>';
   }
 }
 
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-go]");
-  if (el) { e.preventDefault(); show(el.dataset.go); }
+  if (!el) return;
+  e.preventDefault();
+  if (el.dataset.go === "home") return goHome();   // vérifie la session auprès du serveur
+  show(el.dataset.go);
 });
 
 /* ====== US01 : Créer un compte ====== */
@@ -85,6 +99,7 @@ $("#form-login").addEventListener("submit", async e => {
   err.textContent = "";
   try {
     state.user = (await api("connexion", Object.fromEntries(new FormData(form)))).utilisateur;
+    state.medecin = null;
     form.reset();
     show("doctors");
   } catch (x) { err.textContent = x.message; }
@@ -174,7 +189,8 @@ $("#confirm-ok").onclick = async () => {
       dlg.close(); toast("Rendez-vous modifié. L'ancien créneau est libéré.");
       return show("rdv");
     }
-    await api("reserver", { creneau: slot.id });
+    const { email } = await api("reserver", { creneau: slot.id });
+    showEmail(email);
   } catch (x) {
     dlg.close(); toast(x.message); return renderSlots().catch(failed);
   } finally { button.disabled = false; }
@@ -213,7 +229,7 @@ function fillRdv(box, list, isPast, emptyMsg) {
     el.className = "rdv" + (isPast ? " past" : "") + (r.statut === "Annulé" ? " cancelled" : "");
     const t = document.createElement("strong"); t.textContent = `${fmtDay(r.quand)} à ${r.heure}`;
     const m = document.createElement("span"); m.className = "meta";
-    m.textContent = `${r.medecin} · ${r.spec} · ${r.cabinet}`;
+    m.textContent = `${r.type} · ${r.medecin} · ${r.spec} · ${r.cabinet}`;
     const b = document.createElement("span"); b.className = "badge";
     b.textContent = r.statut === "Annulé" ? "Annulé" : (isPast ? "Passé" : r.statut);
     el.append(t, m, b);
@@ -253,7 +269,111 @@ $("#cancel-yes").onclick = async () => {
   renderRdv().catch(failed);
 };
 
-/* ====== Démarrage ====== */
-api("moi")
-  .then(d => { state.user = d.utilisateur; show(state.user ? "doctors" : "login"); })
-  .catch(err => { show("login"); failed(err); });
+/* ====== US40 : confirmation par email ====== */
+function showEmail(email) {
+  const box = $("#email-preview");
+  box.hidden = !email;
+  if (!email) return;
+  $("#email-status").textContent = email.envoye
+    ? `Email envoyé à ${email.destinataire}.`
+    : `Email simulé pour ${email.destinataire} : il est enregistré dans la base, sans serveur d'envoi.`;
+  $("#email-body").textContent = `${email.sujet}\n\n${email.message}`;
+}
+
+/* ====== US33 : le médecin gère ses disponibilités ====== */
+$("#form-doclogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target, err = $("#err-doclogin");
+  err.textContent = "";
+  try {
+    state.medecin = (await api("connexionMedecin", Object.fromEntries(new FormData(form)))).medecin;
+    state.user = null; state.planWeek = 0;
+    form.reset();
+    show("planning");
+  } catch (x) { err.textContent = x.message; }
+});
+
+async function renderPlanning() {
+  const { jours } = await api("planning", undefined, { semaine: state.planWeek });
+  const { patients } = await api("mesPatients");
+  $("#patient-select").replaceChildren(new Option("Nouveau patient", ""),
+    ...patients.map(p => new Option(`${p.nom} (${p.email})`, p.id)));
+  const dates = Object.keys(jours);
+  const court = d => new Date(d + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  $("#plan-week-label").textContent = `${court(dates[0])} – ${court(dates[6])}`;
+  $("#plan-prev").disabled = state.planWeek <= 0;
+  $("#plan-next").disabled = state.planWeek >= 3;
+  const box = $("#plan-days"); box.innerHTML = "";
+  Object.entries(jours).forEach(([date, slots]) => {
+    const row = document.createElement("div"); row.className = "day";
+    const h = document.createElement("h3"); h.textContent = fmtDay(new Date(date + "T00:00"));
+    const list = document.createElement("div"); list.className = "slots";
+    if (!slots.length) list.innerHTML = '<span class="none">Aucun créneau</span>';
+    slots.forEach(s => {
+      const b = document.createElement("button");
+      b.className = "slot" + (s.reserve ? " booked" : ""); b.textContent = s.heure;
+      b.title = s.reserve ? `${s.type} : ${s.patient}` : "Libre";
+      b.onclick = () => {
+        state.slot = { ...s, date };
+        const f = $("#form-slot"); f.date.value = date; f.heure.value = s.heure;
+        $("#slot-state").textContent = s.reserve ? `${s.type} · Patient : ${s.patient}` : "Ce créneau est libre.";
+        $("#err-slot").textContent = "";
+        $("#form-rdv").reset(); $("#new-patient").hidden = false; $("#err-rdv").textContent = "";
+        $("#form-rdv").hidden = s.reserve;
+        $("#slot-dialog").showModal();
+      };
+      list.append(b);
+    });
+    row.append(h, list); box.append(row);
+  });
+}
+$("#plan-prev").onclick = () => { state.planWeek--; renderPlanning().catch(failed); };
+$("#plan-next").onclick = () => { state.planWeek++; renderPlanning().catch(failed); };
+
+$("#form-add").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("ajouterCreneau", Object.fromEntries(new FormData(e.target)));
+    toast("Créneau ajouté. Les patients peuvent le réserver.");
+    await renderPlanning();
+  } catch (x) { toast(x.message); }
+});
+
+async function changeSlot(action, warning, done) {
+  const slot = state.slot;
+  if (slot.reserve && !confirm(warning)) return;
+  const f = $("#form-slot");
+  try {
+    await api(action, { id: slot.id, date: f.date.value, heure: f.heure.value, forcer: slot.reserve });
+    $("#slot-dialog").close();
+    toast(done);
+  } catch (x) { $("#err-slot").textContent = x.message; }
+  renderPlanning().catch(failed);
+}
+$("#form-slot").addEventListener("submit", e => {
+  e.preventDefault();
+  changeSlot("modifierCreneau", "Attention : un patient a réservé ce créneau. Son rendez-vous sera déplacé. Continuer ?", "Créneau modifié.");
+});
+$("#slot-delete").onclick = () =>
+  changeSlot("supprimerCreneau", "Attention : un patient a réservé ce créneau. Son rendez-vous sera annulé. Supprimer ?", "Créneau supprimé.");
+$("#slot-close").onclick = () => $("#slot-dialog").close();
+
+/* ====== Le médecin fixe un rendez-vous ====== */
+$("#patient-select").onchange = e => { $("#new-patient").hidden = e.target.value !== ""; };
+$("#form-rdv").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("fixerRdv", { creneau: state.slot.id, ...Object.fromEntries(new FormData(e.target)) });
+    $("#slot-dialog").close();
+    toast("Rendez-vous fixé.");
+    renderPlanning().catch(failed);
+  } catch (x) { $("#err-rdv").textContent = x.message; }
+});
+
+/* ====== Accueil et démarrage (la session PHP est conservée après actualisation) ====== */
+function goHome() {
+  return api("moi")
+    .then(d => { state.user = d.utilisateur; state.medecin = d.medecin || null; show("home"); })
+    .catch(err => { show("login"); failed(err); });
+}
+goHome();

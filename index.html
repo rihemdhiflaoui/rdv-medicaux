@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="top">
-  <a href="#" class="brand" data-go="doctors"><i aria-hidden="true">+</i>MédiRendez</a>
+  <a href="#" class="brand" data-go="home"><i aria-hidden="true">+</i>MédiRendez</a>
   <nav id="nav"></nav>
 </header>
 
@@ -95,11 +95,66 @@
   <section id="view-done" class="view narrow" hidden>
     <h1>Rendez-vous confirmé</h1>
     <div class="ticket" id="ticket"></div>
+    <div class="email" id="email-preview" hidden><strong id="email-status"></strong><pre id="email-body"></pre></div>
     <div class="actions left"><button class="btn" data-go="rdv">Voir mes rendez-vous</button>
     <button class="btn ghost" data-go="doctors">Prendre un autre rendez-vous</button></div>
   </section>
+
+  <!-- US33 : espace médecin (GDRVM-33) -->
+  <section id="view-doclogin" class="view narrow" hidden>
+    <h1>Espace médecin</h1>
+    <p class="lead">Connectez-vous pour gérer vos disponibilités.</p>
+    <form id="form-doclogin" class="card" novalidate>
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Mot de passe<input name="mdp" type="password" autocomplete="current-password" required></label>
+      <p class="error" id="err-doclogin" role="alert"></p>
+      <button class="btn" type="submit">Se connecter</button>
+    </form>
+  </section>
+
+  <section id="view-planning" class="view" hidden>
+    <h1>Mes disponibilités</h1>
+    <p class="lead">Cliquez sur un créneau pour le modifier ou le supprimer. En orange : réservé.</p>
+    <form id="form-add" class="addbar">
+      <label>Date<input name="date" type="date" required></label>
+      <label>Heure<input name="heure" type="time" required></label>
+      <button class="btn" type="submit">Ajouter un créneau</button>
+    </form>
+    <div class="weeknav">
+      <button class="btn ghost" id="plan-prev">Semaine précédente</button>
+      <strong id="plan-week-label"></strong>
+      <button class="btn ghost" id="plan-next">Semaine suivante</button>
+    </div>
+    <div id="plan-days" class="days"></div>
+  </section>
 </main>
 
+<dialog id="slot-dialog">
+  <h2>Créneau</h2>
+  <p id="slot-state" style="font-weight:700"></p>
+  <form id="form-rdv">
+    <h3>Fixer un rendez-vous</h3>
+    <label>Patient<select name="patient" id="patient-select"></select></label>
+    <div class="row" id="new-patient">
+      <label>Prénom<input name="prenom"></label>
+      <label>Nom<input name="nom"></label>
+    </div>
+    <label>Type<select name="type"><option>Contrôle</option><option>Consultation</option></select></label>
+    <p class="error" id="err-rdv" role="alert"></p>
+    <button class="btn" type="submit">Fixer le rendez-vous</button>
+  </form>
+  <h3>Modifier ou supprimer le créneau</h3>
+  <form id="form-slot">
+    <label>Date<input name="date" type="date" required></label>
+    <label>Heure<input name="heure" type="time" required></label>
+    <p class="error" id="err-slot" role="alert"></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="slot-close">Fermer</button>
+      <button class="btn danger" type="button" id="slot-delete">Supprimer</button>
+      <button class="btn" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="confirm-dialog">
   <h2>Confirmer la réservation</h2>
   <p id="confirm-text"></p>
