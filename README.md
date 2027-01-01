@@ -22,6 +22,10 @@ Si la base existe déjà, réimporter `database.sql` pour ajouter les nouveauté
 
 **Notifications :** les confirmations, modifications et annulations apparaissent dans l'application, page Notifications. Aucun serveur d'email n'est nécessaire.
 
+**Mot de passe oublié :** sans serveur mail, le lien de réinitialisation est affiché à l'écran, uniquement sur l'ordinateur qui héberge le site (`localhost`). C'est une simulation : quiconque utilise cet ordinateur peut réinitialiser un compte.
+
+**Rappel :** la notification de rappel est créée quand le patient ouvre l'application dans les 24 heures avant le rendez-vous.
+
 ## Technologies
 
 HTML, CSS, JavaScript, PHP et MySQL. Tables : `utilisateurs`, `medecins`, `creneaux`, `rendez_vous`. Les mots de passe sont enregistrés sous forme hachée. Les médecins sont fournis par `database.sql` et les créneaux sont générés automatiquement.
@@ -40,5 +44,11 @@ HTML, CSS, JavaScript, PHP et MySQL. Tables : `utilisateurs`, `medecins`, `crene
 | GDRVM-38 | Annuler un rendez-vous | Sprint 2 |
 | GDRVM-39 | Consulter l'historique de mes rendez-vous | Sprint 2 |
 | GDRVM-40 | Recevoir une confirmation (notification dans l'application) | Sprint 2 |
+| GDRVM-29 | Modifier mon profil | Sprint 3 |
+| GDRVM-30 | Réinitialiser mon mot de passe (simulation) | Sprint 3 |
+| GDRVM-32 | Rechercher un médecin par spécialité | Sprint 3 |
+| GDRVM-34 | Consulter mon agenda (médecin) | Sprint 3 |
+| GDRVM-41 | Recevoir un rappel | Sprint 3 |
+| (nouvelle) | Fixer un rendez-vous de contrôle (médecin) | Sprint 3 |
 
-Les autres stories du Backlog sont ajoutées sprint après sprint, avec une étiquette Git par sprint (`sprint-1`, `sprint-2`, `sprint-3`).
+Une étiquette Git marque chaque sprint (`sprint-1`, `sprint-2`, `sprint-3`).

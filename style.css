@@ -114,3 +114,5 @@ dialog h3{margin:1.2rem 0 .6rem;font-size:1rem}
 .notif{display:grid;gap:.2rem;background:var(--card);border-radius:var(--r);padding:1rem 1.2rem;box-shadow:var(--shadow);border-left:6px solid #C3CADB}
 .notif.new{border-left-color:var(--main);background:var(--soft)}
 .notif small{color:var(--muted)}
+.search{max-width:360px;margin-bottom:1.2rem}
+.toggle{display:flex;gap:.4rem}

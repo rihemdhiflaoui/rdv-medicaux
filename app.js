@@ -1,6 +1,6 @@
 /* ====== Données : enregistrées dans MySQL, via api.php ====== */
 const $ = s => document.querySelector(s);
-const state = { user: null, medecin: null, planWeek: 0, slot: null, doctors: [], rdv: [], doctor: null, week: 0, pending: null, editing: null, cancelId: null };
+const state = { user: null, medecin: null, planWeek: 0, slot: null, agView: "semaine", agDate: new Date(), resetToken: null, doctors: [], rdv: [], doctor: null, week: 0, pending: null, editing: null, cancelId: null };
 
 async function api(action, body, params = {}) {
   let res, data;
@@ -31,9 +31,9 @@ function toast(msg) {
 function show(name) {
   /* Accueil selon la session : médecin, patient ou visiteur */
   if (name === "home") name = state.medecin ? "planning" : state.user ? "doctors" : "login";
-  const protectedViews = ["doctors", "slots", "done", "rdv", "notifs"];
+  const protectedViews = ["doctors", "slots", "done", "rdv", "notifs", "profile"];
   if (protectedViews.includes(name) && !user()) { name = "login"; }
-  if (name === "planning" && !state.medecin) name = "doclogin";
+  if ((name === "planning" || name === "agenda") && !state.medecin) name = "doclogin";
   if (name !== "slots") state.editing = null;
   document.querySelectorAll(".view").forEach(v => v.hidden = true);
   $("#view-" + name).hidden = false;
@@ -43,6 +43,9 @@ function show(name) {
   if (name === "rdv") renderRdv().catch(failed);
   if (name === "planning") renderPlanning().catch(failed);
   if (name === "notifs") renderNotifs().catch(failed);
+  if (name === "profile") renderProfile().catch(failed);
+  if (name === "agenda") renderAgenda().catch(failed);
+  if (name === "forgot") { $("#reset-link-box").hidden = true; $("#err-forgot").textContent = ""; }
   window.scrollTo(0, 0);
 }
 
@@ -61,7 +64,9 @@ function renderNav() {
     home.href = "#"; home.dataset.go = "doctors"; home.textContent = "Médecins";
     const notifs = document.createElement("a");
     notifs.href = "#"; notifs.dataset.go = "notifs"; notifs.id = "nav-notifs"; notifs.textContent = "Notifications";
-    nav.append(home, mine, notifs, who, out);
+    const profile = document.createElement("a");
+    profile.href = "#"; profile.dataset.go = "profile"; profile.textContent = "Mon profil";
+    nav.append(home, mine, notifs, profile, who, out);
     updateBadge();
   } else if (state.medecin) {
     const who = document.createElement("span");
@@ -69,7 +74,11 @@ function renderNav() {
     const out = document.createElement("button");
     out.className = "btn ghost"; out.textContent = "Se déconnecter";
     out.onclick = () => api("deconnexion", {}).then(() => { state.medecin = null; toast("Vous êtes déconnecté."); show("login"); }).catch(failed);
-    nav.append(who, out);
+    const dispo = document.createElement("a");
+    dispo.href = "#"; dispo.dataset.go = "planning"; dispo.textContent = "Disponibilités";
+    const agenda = document.createElement("a");
+    agenda.href = "#"; agenda.dataset.go = "agenda"; agenda.textContent = "Mon agenda";
+    nav.append(dispo, agenda, who, out);
   } else {
     nav.innerHTML = '<a href="#" data-go="login">Se connecter</a><a href="#" data-go="register">Créer un compte</a><a href="#" data-go="doclogin">Espace médecin</a>';
   }
@@ -113,7 +122,16 @@ $("#form-login").addEventListener("submit", async e => {
 async function renderDoctors() {
   state.doctors = (await api("medecins")).medecins;
   $("#welcome").textContent = `Bonjour ${user().prenom}, sélectionnez un médecin pour voir ses disponibilités.`;
-  $("#doctor-list").innerHTML = state.doctors.map(d => `
+  $("#spec-list").replaceChildren(...[...new Set(state.doctors.map(d => d.spec))].map(s => new Option(s)));
+  showDoctors();
+}
+/* US32 : recherche par spécialité (sans tenir compte des accents ni des majuscules) */
+const simple = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function showDoctors() {
+  const q = simple($("#spec-filter").value);
+  const list = state.doctors.filter(d => simple(d.spec).includes(q));
+  $("#no-doctor").hidden = list.length > 0;
+  $("#doctor-list").innerHTML = list.map(d => `
     <article class="doc">
       <div class="avatar" aria-hidden="true">${esc(d.nom.split(" ").pop()[0])}</div>
       <h2>${esc(d.nom)}</h2>
@@ -122,6 +140,7 @@ async function renderDoctors() {
       <button class="btn" data-doc="${d.id}">Voir les disponibilités</button>
     </article>`).join("");
 }
+$("#spec-filter").addEventListener("input", showDoctors);
 $("#doctor-list").addEventListener("click", e => {
   const b = e.target.closest("[data-doc]");
   if (!b) return;
@@ -232,7 +251,7 @@ function fillRdv(box, list, isPast, emptyMsg) {
     el.className = "rdv" + (isPast ? " past" : "") + (r.statut === "Annulé" ? " cancelled" : "");
     const t = document.createElement("strong"); t.textContent = `${fmtDay(r.quand)} à ${r.heure}`;
     const m = document.createElement("span"); m.className = "meta";
-    m.textContent = `${r.medecin} · ${r.spec} · ${r.cabinet}`;
+    m.textContent = `${r.type} · ${r.medecin} · ${r.spec} · ${r.cabinet}`;
     const b = document.createElement("span"); b.className = "badge";
     b.textContent = r.statut === "Annulé" ? "Annulé" : (isPast ? "Passé" : r.statut);
     el.append(t, m, b);
@@ -308,6 +327,9 @@ $("#form-doclogin").addEventListener("submit", async e => {
 
 async function renderPlanning() {
   const { jours } = await api("planning", undefined, { semaine: state.planWeek });
+  const { patients } = await api("mesPatients");
+  $("#patient-select").replaceChildren(new Option("Nouveau patient", ""),
+    ...patients.map(p => new Option(`${p.nom} (${p.email})`, p.id)));
   const dates = Object.keys(jours);
   const court = d => new Date(d + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
   $("#plan-week-label").textContent = `${court(dates[0])} – ${court(dates[6])}`;
@@ -322,12 +344,14 @@ async function renderPlanning() {
     slots.forEach(s => {
       const b = document.createElement("button");
       b.className = "slot" + (s.reserve ? " booked" : ""); b.textContent = s.heure;
-      b.title = s.reserve ? "Réservé par un patient" : "Libre";
+      b.title = s.reserve ? `${s.type} : ${s.patient}` : "Libre";
       b.onclick = () => {
         state.slot = { ...s, date };
         const f = $("#form-slot"); f.date.value = date; f.heure.value = s.heure;
-        $("#slot-state").textContent = s.reserve ? "Ce créneau est réservé par un patient." : "Ce créneau est libre.";
+        $("#slot-state").textContent = s.reserve ? `${s.type} · Patient : ${s.patient}` : "Ce créneau est libre.";
         $("#err-slot").textContent = "";
+        $("#form-rdv").reset(); $("#new-patient").hidden = false; $("#err-rdv").textContent = "";
+        $("#form-rdv").hidden = s.reserve;
         $("#slot-dialog").showModal();
       };
       list.append(b);
@@ -366,10 +390,99 @@ $("#slot-delete").onclick = () =>
   changeSlot("supprimerCreneau", "Attention : un patient a réservé ce créneau. Son rendez-vous sera annulé. Supprimer ?", "Créneau supprimé.");
 $("#slot-close").onclick = () => $("#slot-dialog").close();
 
+/* ====== Le médecin fixe un rendez-vous ====== */
+$("#patient-select").onchange = e => { $("#new-patient").hidden = e.target.value !== ""; };
+$("#form-rdv").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("fixerRdv", { creneau: state.slot.id, ...Object.fromEntries(new FormData(e.target)) });
+    $("#slot-dialog").close();
+    toast("Rendez-vous fixé.");
+    renderPlanning().catch(failed);
+  } catch (x) { $("#err-rdv").textContent = x.message; }
+});
+
+/* ====== US29 : modifier mon profil ====== */
+async function renderProfile() {
+  const { profil } = await api("profil");
+  const f = $("#form-profile");
+  ["prenom", "nom", "telephone", "adresse"].forEach(k => f.elements[k].value = profil[k]);
+  $("#profile-email").textContent = profil.email;
+  $("#err-profile").textContent = "";
+}
+$("#form-profile").addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target)), err = $("#err-profile");
+  err.textContent = "";
+  try {
+    await api("modifierProfil", data);
+    state.user.prenom = data.prenom.trim(); state.user.nom = data.nom.trim();
+    renderNav();
+    toast("Profil enregistré.");
+  } catch (x) { err.textContent = x.message; }
+});
+
+/* ====== US30 : mot de passe oublié ====== */
+$("#form-forgot").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = $("#err-forgot"), box = $("#reset-link-box");
+  err.textContent = ""; box.hidden = true;
+  try {
+    const { jeton } = await api("demanderReinitialisation", Object.fromEntries(new FormData(e.target)));
+    box.hidden = false;
+    box.textContent = jeton ? "Démonstration sans serveur mail : " : "Aucun compte ne correspond à cet email.";
+    if (jeton) {
+      const a = document.createElement("a");
+      a.href = "?reset=" + jeton; a.textContent = "réinitialiser mon mot de passe";
+      box.append(a);
+    }
+  } catch (x) { err.textContent = x.message; }
+});
+$("#form-reset").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target, err = $("#err-reset");
+  err.textContent = "";
+  try {
+    await api("reinitialiser", { jeton: state.resetToken, ...Object.fromEntries(new FormData(form)) });
+    form.reset();
+    history.replaceState(null, "", location.pathname);
+    toast("Mot de passe modifié. Connectez-vous.");
+    show("login");
+  } catch (x) { err.textContent = x.message; }
+});
+
+/* ====== US34 : agenda du médecin ====== */
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+async function renderAgenda() {
+  const { debut, fin, rdv } = await api("agenda", undefined, { vue: state.agView, date: isoDay(state.agDate) });
+  const day = d => new Date(d + "T00:00");
+  $("#ag-label").textContent = debut === fin ? fmtDay(day(debut)) : `${fmtDay(day(debut))} – ${fmtDay(day(fin))}`;
+  $("#ag-day").classList.toggle("ghost", state.agView !== "jour");
+  $("#ag-week").classList.toggle("ghost", state.agView !== "semaine");
+  const box = $("#ag-list"); box.innerHTML = rdv.length ? "" : '<div class="empty">Aucun rendez-vous sur cette période.</div>';
+  rdv.forEach(r => {
+    const el = document.createElement("article"); el.className = "rdv";
+    el.innerHTML = `<strong>${esc(fmtDay(day(r.date)))} à ${esc(r.heure)}</strong>
+      <span class="meta">${esc(r.patient)}${r.telephone ? " · " + esc(r.telephone) : ""}</span><span class="badge">${esc(r.type)}</span>`;
+    box.append(el);
+  });
+}
+function moveAgenda(step) {
+  const d = new Date(state.agDate);
+  d.setDate(d.getDate() + step * (state.agView === "jour" ? 1 : 7));
+  state.agDate = d;
+  renderAgenda().catch(failed);
+}
+$("#ag-prev").onclick = () => moveAgenda(-1);
+$("#ag-next").onclick = () => moveAgenda(1);
+$("#ag-day").onclick = () => { state.agView = "jour"; renderAgenda().catch(failed); };
+$("#ag-week").onclick = () => { state.agView = "semaine"; renderAgenda().catch(failed); };
+
 /* ====== Accueil et démarrage (la session PHP est conservée après actualisation) ====== */
 function goHome() {
   return api("moi")
     .then(d => { state.user = d.utilisateur; state.medecin = d.medecin || null; show("home"); })
     .catch(err => { show("login"); failed(err); });
 }
-goHome();
+state.resetToken = new URLSearchParams(location.search).get("reset");
+if (state.resetToken) show("reset"); else goHome();

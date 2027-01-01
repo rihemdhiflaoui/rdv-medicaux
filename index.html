@@ -57,6 +57,7 @@
       <p class="error" id="err-login" role="alert"></p>
       <button class="btn" type="submit">Se connecter</button>
     </form>
+    <p class="alt"><a href="#" data-go="forgot">Mot de passe oublié ?</a></p>
     <p class="alt">Pas encore de compte ? <a href="#" data-go="register">Créer un compte</a></p>
     </div>
   </section>
@@ -65,7 +66,12 @@
   <section id="view-doctors" class="view" hidden>
     <h1>Choisissez un médecin</h1>
     <p class="lead" id="welcome"></p>
+    <div class="search">
+      <label>Rechercher par spécialité<input type="search" id="spec-filter" list="spec-list" placeholder="Ex. : Cardiologie" autocomplete="off"></label>
+      <datalist id="spec-list"></datalist>
+    </div>
     <div id="doctor-list" class="grid"></div>
+    <div class="empty" id="no-doctor" hidden>Aucun médecin ne correspond à cette spécialité.</div>
   </section>
 
   <!-- US07 + US08 : Disponibilités et réservation (GDRVM-35, GDRVM-36) -->
@@ -95,6 +101,54 @@
   <section id="view-notifs" class="view narrow" hidden>
     <h1>Notifications</h1>
     <div id="notif-list" class="rdv-list"></div>
+  </section>
+
+  <!-- US29 : profil -->
+  <section id="view-profile" class="view narrow" hidden>
+    <h1>Mon profil</h1>
+    <p class="lead" id="profile-email"></p>
+    <form id="form-profile" class="card" novalidate>
+      <div class="row"><label>Prénom<input name="prenom"></label><label>Nom<input name="nom"></label></div>
+      <label>Téléphone<input name="telephone" type="tel" autocomplete="tel"></label>
+      <label>Adresse<input name="adresse" autocomplete="street-address"></label>
+      <p class="error" id="err-profile" role="alert"></p>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+  </section>
+
+  <!-- US30 : mot de passe oublié -->
+  <section id="view-forgot" class="view narrow" hidden>
+    <h1>Mot de passe oublié</h1>
+    <p class="lead">Saisissez l'email de votre compte.</p>
+    <form id="form-forgot" class="card" novalidate>
+      <label>Email<input name="email" type="email" autocomplete="email"></label>
+      <p class="error" id="err-forgot" role="alert"></p>
+      <button class="btn" type="submit">Obtenir un lien</button>
+    </form>
+    <div class="banner" id="reset-link-box" hidden></div>
+    <p class="alt"><a href="#" data-go="login">Retour à la connexion</a></p>
+  </section>
+
+  <section id="view-reset" class="view narrow" hidden>
+    <h1>Nouveau mot de passe</h1>
+    <form id="form-reset" class="card" novalidate>
+      <label>Nouveau mot de passe<input name="mdp" type="password" autocomplete="new-password"><small>8 caractères minimum.</small></label>
+      <label>Confirmer<input name="mdp2" type="password" autocomplete="new-password"></label>
+      <p class="error" id="err-reset" role="alert"></p>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+  </section>
+
+  <!-- US34 : agenda du médecin -->
+  <section id="view-agenda" class="view" hidden>
+    <h1>Mon agenda</h1>
+    <div class="weeknav">
+      <div class="toggle"><button class="btn sm" id="ag-day">Jour</button> <button class="btn sm" id="ag-week">Semaine</button></div>
+      <button class="btn ghost" id="ag-prev">Précédent</button>
+      <strong id="ag-label"></strong>
+      <button class="btn ghost" id="ag-next">Suivant</button>
+    </div>
+    <div id="ag-list" class="rdv-list"></div>
   </section>
 
   <section id="view-done" class="view narrow" hidden>
@@ -135,8 +189,20 @@
 </main>
 
 <dialog id="slot-dialog">
-  <h2>Modifier le créneau</h2>
+  <h2>Créneau</h2>
   <p id="slot-state" style="font-weight:700"></p>
+  <form id="form-rdv">
+    <h3>Fixer un rendez-vous</h3>
+    <label>Patient<select name="patient" id="patient-select"></select></label>
+    <div class="row" id="new-patient">
+      <label>Prénom<input name="prenom"></label>
+      <label>Nom<input name="nom"></label>
+    </div>
+    <label>Type<select name="type"><option>Contrôle</option><option>Consultation</option></select></label>
+    <p class="error" id="err-rdv" role="alert"></p>
+    <button class="btn" type="submit">Fixer le rendez-vous</button>
+  </form>
+  <h3>Modifier ou supprimer le créneau</h3>
   <form id="form-slot">
     <label>Date<input name="date" type="date" required></label>
     <label>Heure<input name="heure" type="time" required></label>

@@ -72,3 +72,22 @@ UPDATE medecins SET email = CASE id
   WHEN 5 THEN 'rim.jaziri@cabinet.tn'
   WHEN 6 THEN 'hatem.sassi@cabinet.tn'
   ELSE email END, mot_de_passe = '$2y$10$/YUMnw1up.hWSFXv/sBipOK3qSwy.AgeCYJBZ4rNUK./WqH80l0Ry';
+
+-- Rendez-vous fixés par le médecin (patient avec ou sans compte)
+ALTER TABLE rendez_vous MODIFY utilisateur_id INT NULL;
+ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS patient_nom VARCHAR(170) NULL;
+ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS type_rdv ENUM('Consultation','Contrôle') NOT NULL DEFAULT 'Consultation';
+
+-- ===== Sprint 3 =====
+ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS telephone VARCHAR(20) NOT NULL DEFAULT '';
+ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS adresse VARCHAR(190) NOT NULL DEFAULT '';
+ALTER TABLE rendez_vous ADD COLUMN IF NOT EXISTS rappel_envoye TINYINT(1) NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS jetons_reinitialisation (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  utilisateur_id INT NOT NULL,
+  jeton CHAR(64) NOT NULL UNIQUE,
+  expire_le DATETIME NOT NULL,
+  utilise TINYINT(1) NOT NULL DEFAULT 0,
+  FOREIGN KEY (utilisateur_id) REFERENCES utilisateurs(id)
+) ENGINE=InnoDB;
